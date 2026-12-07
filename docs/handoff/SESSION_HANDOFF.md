@@ -3,6 +3,30 @@
 _Session 5 · 2026-11-24 · roadmap complete (continues session 4 in the same container)._ Read `docs/handoff/PROJECT_HANDOFF.md`
 first (permanent decisions & policies), then this file.
 
+## Session 6 · 2026-12-07 · monitors CSV export
+**Feature (agreed with the owner):** export the monitors list as CSV from the monitors page.
+
+- `frontend/src/lib/monitors-csv.ts` — `monitorsToCsv()` turns the rows the page already holds into a CSV
+document: columns Name, URL, Method, Status, Interval (seconds), Uptime 24h, Last response (ms), Last checked
+(ISO 8601). Values holding a comma, a quote or a line break are quoted and inner quotes doubled (RFC 4180); a
+value that a spreadsheet would run as a formula (`=`, `+`, `-`, `@`) is prefixed with an apostrophe. Missing
+values are empty cells, an empty list still yields the header row. `monitorsCsvFilename()` names the file after
+any active status filter or search. `downloadCsv()` writes it with a `Blob` and `URL.createObjectURL`, with a
+UTF-8 BOM so Excel reads non-ASCII names correctly, and releases the object URL afterwards.
+- `frontend/src/app/w/[workspaceId]/monitors/page.tsx` — “Export CSV” button in the page header, next to
+“New monitor”. It exports exactly the rows on screen (status filter and search apply) and is available to every
+role that can read monitors, including VIEWER. Disabled while the list is empty or still loading.
+- `frontend/src/lib/monitors-csv.test.ts` — 20 tests: column order, one row per monitor, empty list, empty
+cells for missing values, comma/quote/line-break quoting, doubled quotes, the formula prefix for all four
+triggers, a formula that also needs quoting, values where the trigger is not the first character, and the file
+name.
+
+No new dependency, no API change, no backend change.
+
+**Test results (run on this branch):** frontend `npm test` 5 files / 66 tests pass (46 before this feature plus
+20 new), `npx tsc --noEmit` clean, `npm run lint` 0 problems, `npm run build` succeeds. Backend untouched and
+re-run anyway: 12 files / 80 tests pass, `npm run typecheck` clean.
+
 ## Project overview
 PulseWatch: API/website monitoring & incident-management SaaS (portfolio project). `backend/` NestJS 12 + Prisma 7 +
 PostgreSQL (complete; session 5 only added the access-log token redaction). `frontend/` Next.js 16 App Router: all authenticated workspace pages
