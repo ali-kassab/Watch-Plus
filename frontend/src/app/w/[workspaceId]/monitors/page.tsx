@@ -28,6 +28,10 @@ export default function MonitorsPage() {
   const filtered = status !== "all" || q.trim() !== "";
   const rows = data?.data ?? [];
 
+  /**
+   * Exports the rows on screen. The list is one page of 50 rows (`pageSize` in `useMonitors`), so a
+   * workspace with more monitors exports the first 50 of the current view, not all of them.
+   */
   function exportCsv() {
     if (rows.length === 0) return;
     downloadCsv(monitorsCsvFilename({ status, q: q.trim() }), monitorsToCsv(rows));
@@ -40,7 +44,7 @@ export default function MonitorsPage() {
         description="HTTP checks for your websites and APIs"
         actions={
           <>
-            <Button variant="outline" onClick={exportCsv} disabled={rows.length === 0} aria-label="Export the monitors shown as CSV">
+            <Button variant="outline" onClick={exportCsv} disabled={rows.length === 0}>
               <DownloadIcon /> Export CSV
             </Button>
             {canEdit && <Button asChild><Link href={`/w/${ws.id}/monitors/new`}><PlusIcon /> New monitor</Link></Button>}

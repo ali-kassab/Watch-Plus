@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { MONITORS_CSV_HEADER, escapeCsvValue, monitorsCsvFilename, monitorsToCsv } from "./monitors-csv";
+import { describe, expect, it, vi } from "vitest";
+import { MONITORS_CSV_HEADER, downloadCsv, escapeCsvValue, monitorsCsvFilename, monitorsToCsv } from "./monitors-csv";
 import type { Monitor } from "./types";
 
 function monitor(overrides: Partial<Monitor> = {}): Monitor {
@@ -99,6 +99,11 @@ describe("escapeCsvValue", () => {
     expect(escapeCsvValue(value)).toBe(`'${value}`);
   });
 
+  it("prefixes a leading tab or carriage return, which Excel strips before parsing", () => {
+    expect(escapeCsvValue("\t=1+1")).toBe("'\t=1+1");
+    expect(escapeCsvValue("\r=1+1")).toBe("\"'\r=1+1\"");
+  });
+
   it("escapes a formula that also needs quoting", () => {
     expect(escapeCsvValue("=HYPERLINK(1,2)")).toBe('"\'=HYPERLINK(1,2)"');
     expect(escapeCsvValue('=cmd|" /C calc"!A0')).toBe('"\'=cmd|"" /C calc""!A0"');
@@ -129,5 +134,55 @@ describe("monitorsCsvFilename", () => {
     expect(monitorsCsvFilename({ status: "down" })).toBe("monitors-down.csv");
     expect(monitorsCsvFilename({ status: "up", q: "api" })).toBe("monitors-up-search.csv");
     expect(monitorsCsvFilename({ q: "api" })).toBe("monitors-search.csv");
+  });
+
+  it("never puts the search text in the name", () => {
+    expect(monitorsCsvFilename({ q: "../../etc/passwd" })).toBe("monitors-search.csv");
+  });
+});
+
+describe("downloadCsv", () => {
+  it("downloads the CSV as a UTF-8 file with the given name and releases the URL afterwards", async () => {
+    vi.useFakeTimers();
+    const blobs: Blob[] = [];
+    const createObjectURL = vi.fn((blob: Blob) => {
+      blobs.push(blob);
+      return "blob:mock-url";
+    });
+    const revokeObjectURL = vi.fn();
+    Object.defineProperty(URL, "createObjectURL", { value: createObjectURL, configurable: true, writable: true });
+    Object.defineProperty(URL, "revokeObjectURL", { value: revokeObjectURL, configurable: true, writable: true });
+
+    const created: HTMLAnchorElement[] = [];
+    const createElement = document.createElement.bind(document);
+    vi.spyOn(document, "createElement").mockImplementation(((tag: string, options?: ElementCreationOptions) => {
+      const element = createElement(tag, options);
+      if (tag === "a") created.push(element as HTMLAnchorElement);
+      return element;
+    }) as typeof document.createElement);
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+
+    downloadCsv("monitors-down.csv", "Name\r\nAPI health");
+
+    expect(createObjectURL).toHaveBeenCalledTimes(1);
+    expect(blobs[0].type).toBe("text/csv;charset=utf-8");
+
+    // Blob.text() strips a leading BOM, so the bytes are checked directly.
+    const bytes = new Uint8Array(await blobs[0].arrayBuffer());
+    expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+    expect(new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes)).toBe("\uFEFFName\r\nAPI health");
+
+    expect(created).toHaveLength(1);
+    expect(created[0].download).toBe("monitors-down.csv");
+    expect(created[0].getAttribute("href")).toBe("blob:mock-url");
+    expect(click).toHaveBeenCalledTimes(1);
+    expect(document.body.contains(created[0])).toBe(false);
+    expect(revokeObjectURL).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(30_000);
+    expect(revokeObjectURL).toHaveBeenCalledWith("blob:mock-url");
+
+    click.mockRestore();
+    vi.useRealTimers();
   });
 });

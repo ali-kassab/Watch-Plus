@@ -15,16 +15,23 @@ export const MONITORS_CSV_HEADER = [
 /** RFC 4180 line break; Excel and Sheets both accept it. */
 const CRLF = "\r\n";
 
-/** Characters that make a spreadsheet treat the cell as a formula. */
-const FORMULA_START = /^[=+\-@]/;
+/**
+ * Starts a cell that a spreadsheet may read as a formula: the classic four triggers, plus a leading tab
+ * or carriage return, which Excel drops before parsing the rest of the cell.
+ */
+const FORMULA_START = /^[=+\-@\t\r]/;
 
 /** A cell needs quoting when it holds a delimiter, a quote or a line break. */
 const NEEDS_QUOTING = /[",\r\n]/;
 
+/** How long the object URL stays alive after the click, so a slow browser can still start the download. */
+const REVOKE_DELAY_MS = 30_000;
+
 /**
  * One CSV cell. A value holding a comma, a quote or a line break is quoted and its inner quotes are
  * doubled (RFC 4180). A value that a spreadsheet would run as a formula is prefixed with an apostrophe,
- * which Excel and Sheets read as "this is text" and do not display.
+ * so the cell no longer starts with the trigger and is imported as text. The apostrophe becomes part of
+ * the value: Excel and Sheets use it as a text marker while typing, but a CSV import can display it.
  */
 export function escapeCsvValue(value: string): string {
   const safe = FORMULA_START.test(value) ? `'${value}` : value;
@@ -36,8 +43,9 @@ function cell(value: string | number | null | undefined): string {
 }
 
 /**
- * The monitor rows the page is currently showing, as a CSV document. Missing values are empty cells
- * rather than dashes so the columns stay sortable. An empty list still yields the header row.
+ * The monitor rows passed in, as a CSV document. Missing values are empty cells rather than dashes so
+ * the columns stay sortable. An empty list yields the header row, which keeps the function total; the
+ * page disables the button while the list is empty and never calls it that way.
  */
 export function monitorsToCsv(monitors: readonly Monitor[]): string {
   const rows = monitors.map((m) =>
@@ -56,8 +64,9 @@ export function monitorsToCsv(monitors: readonly Monitor[]): string {
 }
 
 /**
- * `monitors.csv`, or a name that states the narrowing when a status filter or a search is active,
- * so two exports taken from different views do not overwrite each other.
+ * `monitors.csv`, with the active status filter and the presence of a search added to the name, so two
+ * exports taken from different views do not silently land under the same file name. The search text
+ * itself is never used, since a query can hold characters a file name cannot.
  */
 export function monitorsCsvFilename(view: { status?: string; q?: string } = {}): string {
   const parts = ["monitors"];
@@ -68,7 +77,8 @@ export function monitorsCsvFilename(view: { status?: string; q?: string } = {}):
 
 /**
  * Hands the CSV to the browser as a download. The text is prefixed with a UTF-8 BOM so Excel reads
- * non-ASCII monitor names correctly, and the object URL is released once the download has started.
+ * non-ASCII monitor names correctly. The object URL is released on a timer rather than immediately,
+ * because revoking it in the same tick can cancel the download in some browsers.
  */
 export function downloadCsv(filename: string, csv: string): void {
   const blob = new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8" });
@@ -80,5 +90,5 @@ export function downloadCsv(filename: string, csv: string): void {
   document.body.append(link);
   link.click();
   link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
+  setTimeout(() => URL.revokeObjectURL(url), REVOKE_DELAY_MS);
 }
