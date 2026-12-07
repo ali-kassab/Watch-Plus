@@ -1,96 +1,126 @@
 # PulseWatch — Session Handoff
 
-> **Update (session 3):** the project is published to the owner's existing repository
-> **https://github.com/ali-kassab/Watch-Plus**, branch **`feature/pulsewatch-frontend`** (all original commits
-> `b81756d`, `64fc577`, `8285d7a`, `a4b4703` preserved; merge commit `52bffd6` joined the repo's GitHub
-> "Initial commit" `8087507` so the branch can be opened as a PR into `main`; tree unchanged). `main` was not
-> modified. This file moved to `docs/handoff/`. Next: continue the remaining frontend pages on the feature branch
-> and push every tested milestone.
-
-_Session 2 · 2026-11-23 · ended at a safe checkpoint at the owner's request._
-Read `docs/handoff/PROJECT_HANDOFF.md` first (permanent decisions & policies), then this file.
+_Session 5 · 2026-11-24 · roadmap complete (continues session 4 in the same container)._ Read `docs/handoff/PROJECT_HANDOFF.md`
+first (permanent decisions & policies), then this file.
 
 ## Project overview
-PulseWatch: API/website monitoring & incident-management SaaS (portfolio project). `backend/` NestJS 12 +
-Prisma 7 + PostgreSQL (complete, committed). `frontend/` Next.js 16 App Router (in progress, **uncommitted**).
+PulseWatch: API/website monitoring & incident-management SaaS (portfolio project). `backend/` NestJS 12 + Prisma 7 +
+PostgreSQL (complete; session 5 only added the access-log token redaction). `frontend/` Next.js 16 App Router: all authenticated workspace pages
+and the public status page now exist — **all planned frontend pages are complete**.
+
+## Git
+- Repo `https://github.com/ali-kassab/Watch-Plus`. PR #1 (`feature/pulsewatch-frontend`) was **merged into `main`** by
+  the owner. This session used the session-authorized branch **`claude/peaceful-mayer-6hod8f`** (created from `main`
+  @ `f778a84`). `main` untouched. No PR created.
+- Commits (sessions 4–5, oldest first): `64c0fe4` incidents · `3731c70` notifications/status-page/team/settings ·
+  `39533d4` public status page · `c4a24f9` frontend tests · `d802601` E2E results · `f7112ae` docs · `76ebea8` log
+  redaction · plus the handoff commit that contains this line (see `git log`).
+- Identity: a fresh container's global git identity is Claude's. At session start the **repo-local** identity was set to
+  the owner's documented identity `Ali Kassab <110043853+ali-kassab@users.noreply.github.com>` (the identity of all
+  earlier commits). Author = Committer = owner, no co-author trailers. Re-set it locally in every new container.
 
 ## Checkpoint reached
-**Frontend milestone 1 of 2 complete and verified, but NOT committed** (no authorized feature branch; `main` must
-not be modified). All frontend files are untracked in `frontend/`. Nothing is pushed anywhere.
+Frontend milestone 2 (remaining pages) **complete**: all workspace pages (session 4) + public `/status/[slug]` (session 5).
+Frontend tests, role-based browser E2E and project documentation done (session 5). **The documented roadmap
+(PROJECT_HANDOFF §9) is complete**; remaining items are optional follow-ups listed below.
 
-## Completed this session (frontend — all under `frontend/`)
-- Scaffold: `create-next-app@16.4.6` (TS, Tailwind 4, ESLint, App Router, `src/`), scaffold `AGENTS.md`/README/SVGs removed.
-- `next.config.ts`: `/api/:path*` rewrite → `BACKEND_URL` (default `http://localhost:4000`), security headers, `cacheComponents`.
-- `.env.example` (`BACKEND_URL`), `.gitignore` now keeps `.env.example` tracked (`.env.local` ignored).
-- Design tokens `src/app/globals.css` (light/dark, chart + status tokens); `next-themes` theme toggle.
-- Vendored shadcn/ui primitives `src/components/ui/*`: button, input, textarea, label, card, badge, skeleton,
-  separator, switch, checkbox, dialog, alert-dialog, dropdown-menu, select, tabs, table, tooltip, sheet, sonner, form.
-- `src/lib/`: `api.ts` (typed client, in-memory access token, single-flight refresh, `ApiError`), `types.ts`,
-  `queries.ts` (TanStack Query hooks + keys), `schemas.ts` (Zod forms, `safeNextPath` open-redirect guard), `format.ts`.
-- Providers: `AuthProvider` (session restore via refresh cookie, login/register/logout), QueryClient, Toaster, Tooltip.
-- Layout: `RequireAuth`, workspace context, responsive `AppShell` (sidebar, mobile sheet, workspace switcher, user menu).
-- Pages: `/` landing, `/login`, `/register`, `/app` (redirect), `/onboarding`, `/invite/[token]`, `/account`
-  (profile, password change, sign out everywhere), `/w/[workspaceId]` dashboard (stat tiles, uptime + response-time
-  charts, per-monitor latency bars, status distribution, recent activity, range + monitor filters),
-  `/w/[id]/monitors` (status tabs, search, row actions), `/monitors/new`, `/monitors/[monitorId]` (stats, charts,
-  paginated checks, check-now/pause/resume/edit/delete with confirm), `/monitors/[monitorId]/edit`.
-- Components: charts (`src/components/charts/*`), status badges, empty/error/loading states, confirm dialog, pager,
-  range picker, stat tile, reusable `MonitorForm` (headers field array, status-code ranges, body for POST/PUT/PATCH/DELETE).
+## Completed in session 5
+- **Security fix**: `backend/src/common/http/request-id.middleware.ts` — new `logPath()` drops the query string and
+  redacts `/api/invitations/<token>` → `/api/invitations/[redacted]` in the access log (the middleware already promised
+  "no tokens"). Test: `request-id.middleware.spec.ts`. Verified: backend unit 80 ✅ (77 + 3), e2e 58 ✅, typecheck ✅,
+  lint ✅, build ✅, live request → token absent from log, redacted path present. `docs/SECURITY.md` updated.
+- **Documentation**: `README.md` (rewritten: features, local setup with manually installed Node.js 22 + PostgreSQL 16,
+  tests, configuration table), `docs/ARCHITECTURE.md`, `docs/API_DOCUMENTATION.md`, `docs/DATABASE_DESIGN.md`,
+  `docs/SECURITY.md`. Every factual claim was checked against the code (corrections made during review: guard/pipe
+  order, refresh token size 48 bytes, check response cap 16 kB, avg/p95 over successful checks only, webhook summary
+  format). Relative links verified. No Docker/CI/deployment content (policy).
+- **Browser E2E (manual run, Playwright from the pre-installed package; scripts not committed — committing them would
+  need `@playwright/test`, a new dependency):** 26/26 checks passed, 0 page errors. Covered: invite → sign up via link
+  → accept; VIEWER sees no create/edit actions on monitors, incidents, status page (disabled), team (no invite/role
+  controls/invitations), settings (rename disabled, no delete), notifications hidden + "Admins only"; owner changes
+  role to MEMBER via UI → create actions appear, notifications still admin-only; owner removes member → removed user
+  gets "Workspace not found"; channel edit, rotate secret (shown once), test send (webhook: correct failure toast
+  "DNS lookup failed" — sandbox has no egress; e-mail with `MAIL_TRANSPORT=log`: "Test notification delivered", log row
+  "Delivered 1/1"), delete; sole owner cannot leave (API message shown); workspace delete → redirect, then 404 view.
+- **Frontend tests**: `frontend/vitest.config.mts` (jsdom, `@vitejs/plugin-react`, `@/` alias via `resolve.alias` —
+  `vite-tsconfig-paths` from the Next guide is not installed and not needed), `src/test/setup.ts` (jest-dom matchers,
+  cleanup, ResizeObserver/pointer-capture stubs for Radix), scripts `npm test` / `npm run test:watch`. Tests:
+  `src/lib/{format,schemas,api}.test.ts`, `src/components/components.test.tsx`. **46 tests pass**; a deliberate
+  mutation of the internal-note rule made 1 test fail (suite is not vacuous); tsc/lint/build still pass.
+- `frontend/src/app/status/[slug]/page.tsx` — server page: `generateMetadata` + `<Suspense>` around an async view
+  (dynamic per request under Cache Components). Overall status banner (icon + label), active incidents, services with
+  uptime % + status badge + `UptimeHistory` strip + legend, incidents resolved in the last 30 days, UTC timestamps
+  (deterministic server render), "not found" (404/unpublished/invalid slug, `robots: noindex`) and "temporarily
+  unavailable" (API down/5xx) views.
+- `frontend/src/lib/public-status.ts` — `getPublicStatusPage(slug)`: validates slug, fetches
+  `${BACKEND_URL}/api/public/status-pages/:slug` with `cache: "no-store"` + 10 s timeout, deduped per request with
+  `React.cache`. (`server-only` package is not installed; not added — the module reads only non-secret `BACKEND_URL`.)
+- `components/status/uptime-history.tsx` — below `sm` only the last `MOBILE_HISTORY_DAYS` (30, in `lib/format.ts`)
+  cells show (90 cells were 1.4 px wide on a phone; now ~8 px). **Convention:** constants needed by server components
+  must not be exported from `"use client"` modules (they arrive as client references → rendered `NaN`).
+- Verified: tsc ✅, lint ✅, build ✅; Playwright: published page (title from metadata, banner, 360 cells, tooltip on
+  hover), unknown + invalid slug → not-found view with `noindex` title, iPhone 13 no horizontal overflow, 30 cells ≈ 8 px,
+  backend stopped → "Status temporarily unavailable" ✅.
 
-## Skills & reusable libraries actually used
-- **dataviz Skill** — read SKILL.md, `references/palette.md`, mark specs and anti-patterns; ran
-  `scripts/validate_palette.js` on `#2a78d6,#eb6834` (light) and `#3987e5,#d95926` (dark): **all checks PASS**.
-  Applied in `src/components/charts/*` and `status-distribution.tsx`.
-- Next.js 16 bundled docs (`node_modules/next/dist/docs`: cacheComponents, auth-with-cache-components, rewrites, vitest).
-- Libraries: radix-ui 1.8.1, class-variance-authority, clsx, tailwind-merge, lucide-react, next-themes 0.4.6,
-  sonner 2.0.8, recharts 3.11.x, react-hook-form 7.92, @hookform/resolvers 7.0.8, zod 4.6, @tanstack/react-query 5.108,
-  tw-animate-css. Dev: vitest 5.1, @vitejs/plugin-react, jsdom, @testing-library/{react,dom,user-event,jest-dom}
-  (installed, **no frontend tests written yet**), `@types/node` bumped to ^22 (vitest 5 peer requirement).
+## Completed this session (all under `frontend/src/`)
+- Incidents: `app/w/[workspaceId]/incidents/page.tsx` (state tabs, severity filter, pager),
+  `…/incidents/[incidentId]/page.tsx` (timeline, update with status change, internal note, severity / public toggle,
+  resolve dialog); `components/incidents/{create-incident-dialog,incident-timeline,incident-update-form,use-incident-actions}`.
+- Notifications (ADMIN only): `app/w/[workspaceId]/notifications/page.tsx` (channels list, enable toggle, test send,
+  edit, rotate webhook secret, delete; delivery log with status filter + pager);
+  `components/notifications/{channel-dialog,secret-dialog}.tsx` (signing secret shown once).
+- Status-page settings: `app/w/[workspaceId]/status-page/page.tsx` (title, description, slug, publish; read-only below ADMIN; copy/view link).
+- Team: `app/w/[workspaceId]/team/page.tsx` (members, role change, remove, leave, pending invitations + revoke);
+  `components/team/invite-dialog.tsx` (shows invite link after sending).
+- Settings: `app/w/[workspaceId]/settings/page.tsx` (rename ADMIN+, delete workspace OWNER only).
+- Shared: `components/common/copy-button.tsx`; `lib/schemas.ts` (+ incident update/resolve, channel, status page, invite
+  schemas, `parseRecipients`, `toChannelPayload`); `lib/format.ts` (+ `canManageMember`, `assignableRoles`, `ROLE_LABEL`,
+  mirroring backend `team.policy.ts`; the API remains authoritative).
+- `components/status/uptime-history.tsx` — used by the public page: 90-day daily uptime strip + legend for the
+  public page (built per the dataviz Skill: status colors only for state, text label in legend + per-cell
+  tooltip/aria-label, 2px gaps, focusable cells; thresholds ≥99.9 / ≥99 / ≥95 / else, null = no data).
+- Docs: `docs/handoff/CHANGELOG.md` created (required by PROJECT_HANDOFF).
 
-## Verification actually executed (final, in `frontend/`)
+## Skills & libraries actually used
+- **dataviz Skill** — read SKILL.md and the status-palette / cell-interaction / anti-pattern sections; applied in
+  `uptime-history.tsx`. No new palette (reuses the already-validated status tokens in `globals.css`).
+- Next.js 16 bundled docs (`node_modules/next/dist/docs`): `generateMetadata` with Cache Components (for the next step).
+- Only existing dependencies were used (shadcn/ui vendored primitives, RHF + Zod, TanStack Query, sonner, lucide). No new packages.
+
+## Verification actually executed (final state)
 | Check | Result |
 |---|---|
-| `npx tsc --noEmit` | passed |
-| `npm run lint` (ESLint 9 + next config) | passed, 0 problems (one React-Compiler warning fixed by using `useWatch`) |
-| `npm run build` | passed — 15 routes generated (static + partial prerender) |
-| Backend | unchanged this session; last verified session 1 (77 unit + 58 e2e passing) — not re-run |
-| Runtime/browser test of the frontend against the API | **not done yet** |
+| `frontend`: `npx next typegen` then `npx tsc --noEmit` | ✅ pass |
+| `frontend`: `npm run lint` | ✅ pass (0 problems) |
+| `frontend`: `npm run build` | ✅ pass (all `/w/[workspaceId]/*` routes generated) |
+| Playwright smoke vs real backend + seeded DB: incidents (create → status update → note → severity → resolve) | ✅ |
+| Playwright smoke: notifications (create webhook → secret shown once → listed → delivery log), status-page save, team invite (link shown, dialog closes), settings rename | ✅ (a dialog-close flicker bug found and fixed, re-verified) |
+| Backend `npm test` 80 ✅, `npm run test:e2e` 58 ✅ | re-run after the session-5 log redaction fix |
+| Previously untested flows | ✅ all covered by the session-5 E2E run (see above) |
 
-## Incomplete work (exact remaining frontend scope)
-1. Pages still missing (sidebar already links to them → currently 404):
-   `/w/[id]/incidents` (list + create dialog), `/w/[id]/incidents/[incidentId]` (timeline, status update, internal
-   note, resolve), `/w/[id]/notifications` (channels CRUD, test send, signing secret shown once, delivery log),
-   `/w/[id]/status-page` (settings + link), `/w/[id]/team` (members, roles, invitations), `/w/[id]/settings`
-   (rename, delete workspace), public `/status/[slug]` (server component fetching `BACKEND_URL`, inside Suspense).
-2. Frontend tests (Vitest + Testing Library: `vitest.config.mts`, `npm test` script; cover schemas/format,
-   MonitorForm, login flow, api client refresh).
-3. Run backend + frontend together and test end to end in a browser (Playwright is pre-installed).
-4. Docs: README (local PostgreSQL setup, no Docker), ARCHITECTURE, API_DOCUMENTATION, DATABASE_DESIGN, SECURITY, CHANGELOG.
+## Incomplete work / next steps (in order)
+1. ~~Public `/status/[slug]`~~ ✅ done (session 5).
+2. ~~Frontend tests~~ ✅ done (session 5, 46 tests).
+3. ~~Broader browser E2E~~ ✅ done (session 5, 26/26).
+4. ~~Docs~~ ✅ done (session 5).
+5. **Exact next step — owner decisions / optional follow-ups (no further roadmap items are documented):**
+   - Owner: review the branch `claude/peaceful-mayer-6hod8f` and decide whether to open a PR into `main` (not done
+     without explicit request).
+   - Optional: commit Playwright E2E specs (requires adding `@playwright/test`; needs owner approval for the dependency).
 
-## Blockers
-1. **No authorized feature branch** and `main` must not be modified → frontend work left uncommitted. Owner must name
-   the branch (e.g. `feature/frontend`) so it can be created and committed.
-2. **GitHub repo `ali-kassab/pulsewatch` does not exist / cannot be attached**: repo creation is blocked by the
-   session proxy, and this session's `add_repo` call was denied by the permission classifier. Owner must create the
-   empty public repo, add it to the Claude GitHub App, and allow attaching it.
-3. shadcn registry and direct internet egress are blocked in the sandbox (worked around for shadcn; monitoring of
-   public URLs only works on a normal machine).
+## Environment notes (fresh container)
+- `sudo service postgresql start`; create role `pulsewatch`/`pulsewatch` (CREATEDB) and DBs `pulsewatch`, `pulsewatch_test`.
+- `backend/.env` must exist before `npm ci` (postinstall `prisma generate`): copy `.env.example`, set
+  `JWT_ACCESS_SECRET`, `ENCRYPTION_KEY`; then `npx prisma migrate deploy && npm run db:seed`. `.env` is git-ignored.
+- Frontend: `cp .env.example .env.local`; `tsc` needs `npx next typegen` (or a build) first for `LayoutProps`.
+- Run: backend `npm run build && node dist/main.js` (:4000); frontend `npm run build && npx next start` (:3000).
+  Demo login demo@pulsewatch.dev / pulsewatch-demo.
 
-## Git state
-- Branch `main` (local only, no remote). Commits: `b81756d` (backend), `64fc577` (handoff) — author and committer
-  `Ali Kassab <110043853+ali-kassab@users.noreply.github.com>`, no co-author trailers.
-- Working tree: `?? frontend/` (untracked, all session-2 work), modified `SESSION_HANDOFF.md` and
-  `docs/handoff/PROJECT_HANDOFF.md`. **No commit created this session.** `.env.local` is git-ignored.
-- Configured identity (`git config user.name/email`): `Ali Kassab` / `110043853+ali-kassab@users.noreply.github.com`
-  (set locally in session 1; global identity is Claude's and must never be used). Owner confirmation still pending.
-
-## Run locally (for continuation)
-`sudo service postgresql start` → `cd backend && npm run start:dev` (port 4000) → `cd frontend && npm run dev`
-(port 3000, uses `.env.local` `BACKEND_URL=http://localhost:4000`). Demo login after `npm run db:seed`:
-demo@pulsewatch.dev / pulsewatch-demo.
-
-## Exact next step
-1. Get the owner's authorized feature branch; create it from `main` and commit `frontend/` + handoff updates with the
-   verified identity (no AI trailers).
-2. Implement the incidents pages (list + detail) next, then notifications, status-page settings, team, settings,
-   public status page; then frontend tests, browser E2E, docs.
+## Known issues
+- Public pages log a 401 from `/api/auth/refresh` (the root `AuthProvider` tries to restore a session; expected when
+  signed out — pre-existing behavior).
+- Demo services show "down" in the sandbox only (no internet egress — see PROJECT_HANDOFF §8).
+- Arabic RTL / English LTR: mentioned by the owner but not a documented requirement — not implemented (confirm first);
+  new components use logical CSS properties (`ps-`, `start-`, `rounded-s-`) where cheap.
+- Branch naming: PROJECT_HANDOFF names `feature/pulsewatch-frontend` (already merged); this session's environment
+  authorized `claude/peaceful-mayer-6hod8f`. Owner should confirm the branch for the next session.

@@ -41,6 +41,12 @@ export function formatDuration(fromIso: string, toIso?: string | null): string {
   return `${Math.floor(h / 24)}d ${h % 24}h`;
 }
 
+/**
+ * Days of uptime history shown below the `sm` breakpoint so status-strip cells stay readable and tappable.
+ * Lives here (not in the "use client" strip component) so server components can read the value.
+ */
+export const MOBILE_HISTORY_DAYS = 30;
+
 export const INCIDENT_STATUS_LABEL: Record<IncidentStatus, string> = {
   OPEN: "Open",
   INVESTIGATING: "Investigating",
@@ -54,6 +60,19 @@ const RANK: Record<Role, number> = { VIEWER: 0, MEMBER: 1, ADMIN: 2, OWNER: 3 };
 export function can(role: Role | undefined, required: Role): boolean {
   return !!role && RANK[role] >= RANK[required];
 }
+
+/** Mirrors the API team policy: owners manage everyone, others only strictly lower roles (needs ADMIN+). */
+export function canManageMember(actor: Role, target: Role): boolean {
+  if (!can(actor, "ADMIN")) return false;
+  return actor === "OWNER" || RANK[target] < RANK[actor];
+}
+
+/** Roles an actor may grant: never above their own. */
+export function assignableRoles(actor: Role): Role[] {
+  return (["OWNER", "ADMIN", "MEMBER", "VIEWER"] as Role[]).filter((r) => RANK[r] <= RANK[actor]);
+}
+
+export const ROLE_LABEL: Record<Role, string> = { OWNER: "Owner", ADMIN: "Admin", MEMBER: "Member", VIEWER: "Viewer" };
 
 /** Parses "200, 201-204" into a sorted list of unique status codes. */
 export function parseStatusCodes(input: string): number[] | null {
