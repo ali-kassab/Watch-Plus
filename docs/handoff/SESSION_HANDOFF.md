@@ -3,6 +3,39 @@
 _Session 5 · 2026-11-24 · roadmap complete (continues session 4 in the same container)._ Read `docs/handoff/PROJECT_HANDOFF.md`
 first (permanent decisions & policies), then this file.
 
+## Session 6 · 2026-12-07 · monitors CSV export
+**Feature (agreed with the owner):** export the monitors list as CSV from the monitors page.
+
+- `frontend/src/lib/monitors-csv.ts` — `monitorsToCsv()` turns the rows the page already holds into a CSV
+document: columns Name, URL, Method, Status, Interval (seconds), Uptime 24h, Last response (ms), Last checked
+(ISO 8601). Values holding a comma, a quote or a line break are quoted and inner quotes doubled (RFC 4180); a
+value a spreadsheet could run as a formula (`=`, `+`, `-`, `@`, and also a leading tab or carriage return) is
+prefixed with an apostrophe, so the cell no longer starts with the trigger. That apostrophe becomes part of the
+value: Excel and Sheets use it as a text marker while typing, but a CSV import can display it. Missing values are
+empty cells; an empty list yields the header row, which keeps the helper total. `monitorsCsvFilename()` adds the
+active status filter and the presence of a search to the name (never the search text itself). `downloadCsv()`
+writes it with a `Blob` and `URL.createObjectURL`, with a UTF-8 BOM so Excel reads non-ASCII names correctly, and
+releases the object URL on a timer rather than immediately, because revoking it in the same tick can cancel the
+download in some browsers.
+- `frontend/src/app/w/[workspaceId]/monitors/page.tsx` — “Export CSV” button in the page header, next to
+“New monitor”. It exports the rows on screen (status filter and search apply) and is available to every role that
+can read monitors, including VIEWER. Disabled while the list is empty or still loading.
+- **Export limit:** the monitors list is a single page of 50 rows (`pageSize` in `useMonitors`) and the page has
+no paging, so a workspace with more than 50 monitors exports the first 50 of the current view. The button does
+not warn about this yet; paging the list or surfacing `meta.total` is a separate decision.
+- `frontend/src/lib/monitors-csv.test.ts` — 23 tests: column order, one row per monitor, empty list, empty
+cells for missing values, comma/quote/line-break quoting, doubled quotes, the formula prefix for all four
+triggers plus a leading tab and carriage return, a formula that also needs quoting, values where the trigger is
+not the first character, the file name, and the download path itself (BOM bytes, MIME type, file name, anchor
+clicked and removed, URL released only after the timer).
+
+No new dependency, no API change, no backend change.
+
+**Test results (run on this branch):** frontend `npm test` 5 files / 69 tests pass (46 before this feature plus
+23 new), `npx tsc --noEmit` clean, `npm run lint` 0 problems, `npm run build` succeeds. Backend untouched and
+re-run anyway: 12 files / 80 tests pass, `npm run typecheck` clean. The database e2e suite was not run: no
+PostgreSQL server is available in this environment.
+
 ## Project overview
 PulseWatch: API/website monitoring & incident-management SaaS (portfolio project). `backend/` NestJS 12 + Prisma 7 +
 PostgreSQL (complete; session 5 only added the access-log token redaction). `frontend/` Next.js 16 App Router: all authenticated workspace pages

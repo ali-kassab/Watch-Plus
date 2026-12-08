@@ -2,6 +2,18 @@
 
 Development log per milestone (newest first). Hashes: see `git log`.
 
+## Monitors CSV export (branch `feature/monitors-csv-export`)
+### Added
+- Monitors page: an “Export CSV” button in the header exports the rows currently shown (the status filter and the
+  search term apply) as CSV — Name, URL, Method, Status, Interval (seconds), Uptime 24h, Last response (ms),
+  Last checked (ISO 8601). Missing values are empty cells. Values are quoted per RFC 4180, and a value starting
+  with `=`, `+`, `-` or `@` is prefixed with an apostrophe so a spreadsheet cannot run a monitor name or URL as a
+  formula. Available to every role that can read monitors, VIEWER included. The export covers the rows on the
+  page, which is one page of 50 monitors, so a larger workspace exports the first 50 of the current view.
+### Tests
+- Frontend: 23 new unit tests for the CSV helper and the download path; the suite is 69 tests in 5 files, lint
+  and build clean. Backend unchanged and re-run: 80 tests in 12 files.
+
 ## Unreleased (branch `claude/peaceful-mayer-6hod8f`)
 ### Security
 - Access log no longer records invitation tokens (`/api/invitations/[redacted]`).

@@ -1,6 +1,6 @@
 "use client";
 
-import { ActivityIcon, MoreHorizontalIcon, PauseIcon, PlayIcon, PlusIcon, SearchIcon, ZapIcon } from "lucide-react";
+import { ActivityIcon, DownloadIcon, MoreHorizontalIcon, PauseIcon, PlayIcon, PlusIcon, SearchIcon, ZapIcon } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { EmptyState, ErrorState, ListSkeleton, PageHeader } from "@/components/common/states";
@@ -13,6 +13,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { can, formatInterval, formatMs, formatPercent, timeAgo } from "@/lib/format";
+import { downloadCsv, monitorsCsvFilename, monitorsToCsv } from "@/lib/monitors-csv";
 import { useMonitors } from "@/lib/queries";
 
 const FILTERS = ["all", "up", "down", "pending", "paused"] as const;
@@ -25,13 +26,30 @@ export default function MonitorsPage() {
   const actions = useMonitorActions(ws.id);
   const canEdit = can(ws.role, "MEMBER");
   const filtered = status !== "all" || q.trim() !== "";
+  const rows = data?.data ?? [];
+
+  /**
+   * Exports the rows on screen. The list is one page of 50 rows (`pageSize` in `useMonitors`), so a
+   * workspace with more monitors exports the first 50 of the current view, not all of them.
+   */
+  function exportCsv() {
+    if (rows.length === 0) return;
+    downloadCsv(monitorsCsvFilename({ status, q: q.trim() }), monitorsToCsv(rows));
+  }
 
   return (
     <>
       <PageHeader
         title="Monitors"
         description="HTTP checks for your websites and APIs"
-        actions={canEdit && <Button asChild><Link href={`/w/${ws.id}/monitors/new`}><PlusIcon /> New monitor</Link></Button>}
+        actions={
+          <>
+            <Button variant="outline" onClick={exportCsv} disabled={rows.length === 0}>
+              <DownloadIcon /> Export CSV
+            </Button>
+            {canEdit && <Button asChild><Link href={`/w/${ws.id}/monitors/new`}><PlusIcon /> New monitor</Link></Button>}
+          </>
+        }
       />
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
         <Tabs value={status} onValueChange={(v) => setStatus(v as typeof status)}>
