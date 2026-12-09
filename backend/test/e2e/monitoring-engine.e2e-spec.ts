@@ -245,4 +245,46 @@ describe('Monitoring engine, incidents & notifications (e2e)', () => {
     const { validateTargetUrl } = await import('../../src/common/net/ip-policy.js');
     expect(validateTargetUrl(receiver.url('/hook'), false).ok).toBe(false);
   });
+
+  it('resolves the open incident when a monitor is paused while it is down', async () => {
+    const id = (
+      await t.http().post(`${base}/monitors`).set(owner.auth)
+        .send({ name: 'Paused API', url: target.url('/paused'), intervalSeconds: 30, timeoutMs: 500, retries: 0, expectedStatusCodes: [200] })
+        .expect(201)
+    ).body.data.id;
+
+    target.state.status = 503;
+    await makeDue(id);
+    await runDueChecks();
+    const incident = await t.prisma.incident.findFirstOrThrow({ where: { monitorId: id } });
+    expect(incident.status).toBe('OPEN');
+
+    const paused = await t.http().post(`${base}/monitors/${id}/pause`).set(owner.auth).expect(200);
+    expect(paused.body.data.status).toBe('paused');
+
+    const resolved = await t.prisma.incident.findUniqueOrThrow({ where: { id: incident.id }, include: { updates: true } });
+    expect(resolved.status).toBe('RESOLVED');
+    expect(resolved.resolvedAt).not.toBeNull();
+    expect(resolved.resolution).toBe('Monitor "Paused API" was paused.');
+    expect(resolved.updates.map((u) => u.type).sort()).toEqual(['CREATED', 'RESOLVED']);
+  });
+
+  it('drops a check that finishes after the monitor was paused', async () => {
+    const id = (
+      await t.http().post(`${base}/monitors`).set(owner.auth)
+        .send({ name: 'Paused mid-check', url: target.url('/mid-check'), intervalSeconds: 30, timeoutMs: 500, retries: 0, expectedStatusCodes: [200] })
+        .expect(201)
+    ).body.data.id;
+    const deliveriesBefore = await t.prisma.notificationDelivery.count();
+
+    target.state.status = 503;
+    expect(await engine.claimOne(id)).toBe(true); // the check is now in flight
+    await t.http().post(`${base}/monitors/${id}/pause`).set(owner.auth).expect(200);
+    await engine.runClaimed(id);
+
+    expect(await t.prisma.checkResult.count({ where: { monitorId: id } })).toBe(0);
+    expect(await t.prisma.notificationDelivery.count()).toBe(deliveriesBefore);
+    const monitor = await t.prisma.monitor.findUniqueOrThrow({ where: { id } });
+    expect(monitor).toMatchObject({ isActive: false, health: 'PENDING', lockedUntil: null });
+  });
 });

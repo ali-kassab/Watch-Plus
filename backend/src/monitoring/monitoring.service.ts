@@ -86,6 +86,12 @@ export class MonitoringService {
         // Re-read inside the transaction: the monitor may have been edited, paused or deleted meanwhile.
         const current = await tx.monitor.findUnique({ where: { id: monitor.id }, include: { workspace: { select: { id: true, name: true } } } });
         if (!current) return;
+        // A pause that landed while the check was in flight wins: drop the result and
+        // release the lease so the monitor can be checked right after a resume.
+        if (!current.isActive) {
+          await tx.monitor.update({ where: { id: current.id }, data: { lockedUntil: null } });
+          return;
+        }
 
         await tx.checkResult.create({
           data: {
