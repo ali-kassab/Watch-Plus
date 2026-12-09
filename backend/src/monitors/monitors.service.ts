@@ -99,9 +99,14 @@ export class MonitorsService {
 
   async setActive(workspaceId: string, id: string, isActive: boolean, role: Role) {
     const current = await this.find(workspaceId, id);
-    const updated = await this.prisma.monitor.update({
-      where: { id: current.id },
-      data: isActive ? { isActive: true, nextCheckAt: new Date() } : { isActive: false },
+    const updated = await this.prisma.$transaction(async (tx) => {
+      // A paused monitor is not checked any more, so an open incident would never be
+      // resolved by a recovery check: close it here.
+      if (!isActive) await this.incidents.resolveForMonitor(tx, current.id, `Monitor "${current.name}" was paused.`);
+      return tx.monitor.update({
+        where: { id: current.id },
+        data: isActive ? { isActive: true, nextCheckAt: new Date() } : { isActive: false },
+      });
     });
     return this.toResponse(updated, role);
   }
